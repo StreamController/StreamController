@@ -75,6 +75,12 @@ class LockScreenManager:
         
         log.info(f"Locking screen: {active}")
 
+        # The detector can fire before DeckManager exists. Decks created later
+        # read gl.screen_locked, so just record the state for the next event.
+        if gl.deck_manager is None:
+            self.locked = active
+            return
+
         for controller in gl.deck_manager.deck_controller:
             controller.allow_interaction = not active
             if active:

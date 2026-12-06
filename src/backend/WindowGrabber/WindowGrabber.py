@@ -129,6 +129,10 @@ class WindowGrabber:
         # Notify DBus API of the foreground window change
         notify_foreground_window_changed(window.title, window.wm_class)
 
+        # Integration threads can fire before DeckManager exists.
+        if gl.deck_manager is None:
+            return
+
         for deck_controller in gl.deck_manager.deck_controller:
             if deck_controller.is_sticky_editing():
                 # Don't pull the user out of the sticky actions editor

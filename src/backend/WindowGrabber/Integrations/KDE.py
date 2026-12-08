@@ -15,11 +15,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import os
 import re
-import shutil
 import threading
 import time
+from src.backend.Utils.AtomicSaveUtils import atomic_write
 from src.backend.WindowGrabber.Integration import Integration
 from src.backend.WindowGrabber.Window import Window
+from src.Signals.Signals import AppQuit
 
 from subprocess import Popen, CalledProcessError, PIPE
 from loguru import logger as log
@@ -28,6 +29,7 @@ from loguru import logger as log
 import globals as gl
 
 import gi
+from gi.repository import Gio
 
 if not gl.IS_MAC:
     gi.require_version("Xdp", "1.0")
@@ -54,41 +56,53 @@ class KDE(Integration):
 
         # Preferred: a KWin script reports window changes through our DBus API
         # (NotifyForegroundWindow), so nothing has to be polled. kdotool polling
-        # stays as the fallback, e.g. for KWin versions without the scripting API.
+        # stays as the fallback, e.g. on Plasma 5.
         if self.load_kwin_script():
+            gl.signal_manager.connect_signal(AppQuit, self.unload_kwin_script)
             log.info("KDE: active window is reported by a KWin script, no polling")
         elif self.is_kdotool_installed:
             self.start_active_window_change_thread()
 
     @log.catch
     def load_kwin_script(self) -> bool:
-        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kde_window_watcher.js")
+        # The script reports to our unique bus name. Unlike the well-known name it
+        # is never given to another process, so if we crash and cannot unload the
+        # script, nobody else can receive the window titles. Holding on to the
+        # shared connection keeps the unique name valid.
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
         # KWin runs on the host and has to read the file: the data dir is shared
         # with the host, the Flatpak's /app is not.
-        script_dir = os.path.join(gl.DATA_PATH, "cache")
-        os.makedirs(script_dir, exist_ok=True)
-        script = os.path.join(script_dir, "kde_window_watcher.js")
-        shutil.copyfile(source, script)
+        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kde_window_watcher.js")
+        script = os.path.join(gl.DATA_PATH, "cache", "kde_window_watcher.js")
+        with open(source) as f:
+            code = f.read().replace("@BUS_NAME@", self.bus.get_unique_name())
+        with atomic_write(script) as f:
+            f.write(code)
 
-        # A copy from an earlier run would report twice
-        self._kwin_call("/Scripting", "org.kde.kwin.Scripting.unloadScript", self.KWIN_SCRIPT_NAME)
+        # A copy from a run that crashed would otherwise stay loaded
+        self.unload_kwin_script()
         loaded = self._kwin_call("/Scripting", "org.kde.kwin.Scripting.loadScript", script, self.KWIN_SCRIPT_NAME)
         match = re.search(r"-?\d+", loaded or "")
         if match is None or int(match.group()) < 0:
             log.warning(f"KDE: could not load the KWin window watcher script: {loaded!r}")
             return False
-        script_id = match.group()
-        # Plasma 6 exposes loaded scripts as /Scripting/Script<id>, Plasma 5 as /<id>
-        for path in (f"/Scripting/Script{script_id}", f"/{script_id}"):
-            if self._kwin_call(path, "org.kde.kwin.Script.run") is not None:
-                return True
-        log.warning("KDE: loaded the KWin window watcher script but could not run it")
-        return False
+        # Only Plasma 6 has this object path. The script uses the Plasma 6 API and
+        # KWin does not report script errors, so it must not be run on Plasma 5.
+        if self._kwin_call(f"/Scripting/Script{match.group()}", "org.kde.kwin.Script.run") is None:
+            log.warning("KDE: loaded the KWin window watcher script but could not run it")
+            self.unload_kwin_script()
+            return False
+        return True
+
+    @log.catch
+    def unload_kwin_script(self) -> None:
+        self._kwin_call("/Scripting", "org.kde.kwin.Scripting.unloadScript", self.KWIN_SCRIPT_NAME)
 
     def _kwin_call(self, path: str, method: str, *args: str) -> Optional[str]:
         """Call KWin over DBus (on the host when running as a Flatpak); None on failure."""
-        process = self._run_command(["gdbus", "call", "--session", "--dest", "org.kde.KWin",
-                                     "--object-path", path, "--method", method, *args])
+        process = self._run_command(["gdbus", "call", "--session", "--timeout", "2",
+                                     "--dest", "org.kde.KWin", "--object-path", path, "--method", method, *args])
         if process is None:
             return None
         stdout, _ = process.communicate()

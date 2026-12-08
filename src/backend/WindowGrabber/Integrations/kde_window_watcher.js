@@ -8,6 +8,9 @@
 var NO_TITLE_TRACKING = ["kitty", "konsole", "org.kde.konsole", "alacritty", "foot",
                          "org.wezfurlong.wezterm", "com.mitchellh.ghostty", "xterm"];
 
+// Filled in by KDE.py when the script is loaded
+var BUS_NAME = "@BUS_NAME@";
+
 var current = null;
 var lastSent = "";
 
@@ -15,7 +18,7 @@ function notify(w) {
     var key = String(w.resourceClass) + "\n" + String(w.caption);
     if (key === lastSent) return;
     lastSent = key;
-    callDBus("com.core447.StreamController", "/com/core447/StreamController",
+    callDBus(BUS_NAME, "/com/core447/StreamController",
              "com.core447.StreamController", "NotifyForegroundWindow",
              String(w.caption), String(w.resourceClass));
 }
@@ -28,7 +31,7 @@ function onActivated(w) {
     if (current) {
         try { current.captionChanged.disconnect(onCaptionChanged); } catch (e) {}
     }
-    current = (w && w.normalWindow) ? w : null;
+    current = w;
     if (!current) return;
     notify(current);
     if (NO_TITLE_TRACKING.indexOf(String(current.resourceClass).toLowerCase()) < 0) {

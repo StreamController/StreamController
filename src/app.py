@@ -303,7 +303,10 @@ class App(Adw.Application):
         os._exit(1)
 
     def register_sigint_handler(self):
+        # SIGTERM (kill, systemd at logout) must quit the same way as SIGINT, so the
+        # decks are closed and the kernel driver is reattached to them.
         signal.signal(signal.SIGINT, self.on_quit)
+        signal.signal(signal.SIGTERM, self.on_quit)
 
     def add_signals(self):
         self.update_all_assets_action = Gio.SimpleAction.new("update-all-assets", None)

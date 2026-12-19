@@ -567,10 +567,14 @@ class Page:
         for action in self.get_all_actions():
             if not action.on_ready_called:
                 action.on_ready_called = True
-                action.load_event_overrides()
-                action.load_initial_generative_ui()
-                action.on_ready()
-                action.on_update()
+                # One failing action must not stop the others from loading
+                try:
+                    action.load_event_overrides()
+                    action.load_initial_generative_ui()
+                    action.on_ready()
+                    action.on_update()
+                except Exception:
+                    log.exception(f"Failed to initialize action {action.action_id}")
 
     def clear_action_objects(self):
         for input_type in self.action_objects:

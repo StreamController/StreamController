@@ -156,7 +156,7 @@ class KDE(Integration):
             if kdotool is None:
                 return
             window_class = kdotool.communicate()[0].decode().strip()
-            if window_class is None or len(window_class) < 4:
+            if not window_class:
                 return
             return window_class
         except CalledProcessError as e:

@@ -52,7 +52,8 @@ class PageSettingsPage(Gtk.Overlay):
         self.global_box.append(self.main_box)
 
         self.deck_config = DeckConfig(self)
-        self.main_box.append(self.deck_config)
+        # The deck is always shown in its real size, so it might not fit into the window
+        self.main_box.append(Gtk.ScrolledWindow(child=self.deck_config, hexpand=True, vexpand=True))
 
     def on_open_deck_settings_button_click(self, button):
         self.deck_stack_child.set_visible_child_name("deck-settings")

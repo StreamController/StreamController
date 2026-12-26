@@ -36,7 +36,7 @@ import globals as gl
 from src.backend.DeckManagement.ImageHelpers import image2pixbuf
 from src.backend.DeckManagement.HelperMethods import recursive_hasattr
 
-class KeyGrid(Gtk.Grid):
+class KeyGrid(Gtk.Fixed):
     """
     Child of PageSettingsPage
     Key grid for the button config
@@ -74,7 +74,7 @@ class KeyGrid(Gtk.Grid):
         for x in range(layout[1]):
             for y in range(layout[0]):
                 button = KeyButton(self, (x, y))
-                self.attach(button, x, y, 1, 1)
+                self.put(button, 0, 0) # DeckConfig moves it to its place
                 button._set_visible(False) # Hide buttons per default - they will be shown when the the grid is mapped to prevent large grids to resize every child
                 self.buttons[x][y] = button
         return
@@ -142,8 +142,6 @@ class KeyButton(Gtk.Frame):
 
         self.image = Gtk.Image(hexpand=True, vexpand=True, css_classes=["key-image", "key-button"])
         self.image.set_overflow(Gtk.Overflow.HIDDEN)
-        self.image.set_size_request(75, 75)
-        self.image.set_pixel_size(75)
         self.set_child(self.image)
 
         # self.button.connect("clicked", self.on_click)
@@ -171,6 +169,12 @@ class KeyButton(Gtk.Frame):
     @property
     def state(self) -> int:
         return self.get_key().state
+
+    def set_display_size(self, width: int, height: int) -> None:
+        self.image.set_size_request(width, height)
+        self.image.set_pixel_size(min(width, height))
+        # GTK does not do this on its own for hidden widgets, see KeyGrid.on_unmap
+        self.image.queue_resize()
 
     def init_dnd(self) -> None:
         self.drag_source = Gtk.DragSource()

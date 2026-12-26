@@ -3,7 +3,7 @@ import math
 import gi
 
 from src.backend.DeckManagement.InputIdentifier import Input
-from src.windows.mainWindow.DeckNeo.ScreenBar import ScreenBar, KEY_IMAGE_SIZE
+from src.windows.mainWindow.DeckNeo.ScreenBar import ScreenBar
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -16,30 +16,25 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from src.windows.mainWindow.elements.PageSettingsPage import PageSettingsPage
 
-TOUCH_KEY_HEIGHT = 12
 TOUCH_KEY_OFF_COLOR = (0.25, 0.25, 0.25)
 
 
-class ScreenRow(Gtk.Grid):
+class ScreenRow(Gtk.Fixed):
     """
     The bottom row of a Stream Deck Neo: the screen with the two touch keys to its left and right
     """
     def __init__(self, page_settings_page: "PageSettingsPage", **kwargs):
-        super().__init__(column_homogeneous=True, **kwargs)
+        super().__init__(**kwargs)
         self.page_settings_page = page_settings_page
 
-        deck = page_settings_page.deck_controller.deck
-        n_columns = deck.key_layout()[1]
-
-        # The screen is as wide as the key columns between the two touch keys
+        # DeckConfig moves them to their places
         self.screenbar = ScreenBar(page_settings_page, Input.Screen("sd-neo"))
-        self.attach(self.screenbar, 1, 0, max(1, n_columns - 2), 1)
+        self.put(self.screenbar, 0, 0)
 
-        # The touch keys are aligned with the outer key columns
         self.touch_keys: list["TouchKeyButton"] = []
-        for i in range(deck.touch_key_count()):
+        for i in range(page_settings_page.deck_controller.deck.touch_key_count()):
             button = TouchKeyButton(page_settings_page, i)
-            self.attach(button, 0 if i == 0 else n_columns - 1, 0, 1, 1)
+            self.put(button, 0, 0)
             self.touch_keys.append(button)
 
     def set_touch_key_color(self, index: int, color: tuple[int, int, int]) -> None:
@@ -62,8 +57,7 @@ class TouchKeyButton(Gtk.Frame):
 
         self.set_css_classes(["key-button-frame-hidden"])
 
-        self.area = Gtk.DrawingArea(width_request=KEY_IMAGE_SIZE, height_request=TOUCH_KEY_HEIGHT,
-                                    focusable=True)
+        self.area = Gtk.DrawingArea(focusable=True)
         self.area.set_draw_func(self.on_draw)
         self.set_child(self.area)
         self.set_focus_child(self.area)
@@ -79,6 +73,9 @@ class TouchKeyButton(Gtk.Frame):
 
         self.connect("map", self.on_map)
 
+    def set_display_size(self, width: int, height: int) -> None:
+        self.area.set_size_request(width, height)
+
     def on_map(self, *args):
         # The color might have been set before this widget existed
         controller_input = self.page_settings_page.deck_controller.get_input(self.identifier)
@@ -92,7 +89,7 @@ class TouchKeyButton(Gtk.Frame):
         self.area.queue_draw()
 
     def on_draw(self, area, context, width: int, height: int):
-        radius = height / 2
+        radius = min(width, height) / 2
 
         context.new_sub_path()
         context.arc(width - radius, radius, radius, -math.pi/2, 0)

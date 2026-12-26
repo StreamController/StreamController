@@ -20,14 +20,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from src.windows.mainWindow.elements.PageSettingsPage import PageSettingsPage
 
-# Geometry of a single key in the KeyGrid - the screen has to line up with them
-KEY_IMAGE_SIZE = 75 # See KeyButton
-KEY_FRAME_INSET = 7 # Padding (4px) + border (3px) of .key-button-frame
-KEY_FRAME_MARGIN = 6 # Margin of .key-button-frame
-
-# On the real device the screen reaches from the left of the second to the right of the third key column
-SCREEN_UI_WIDTH = 2 * KEY_IMAGE_SIZE + 2 * KEY_FRAME_INSET + 2 * KEY_FRAME_MARGIN
-
 class ScreenBar(Gtk.Frame):
     def __init__(self, page_settings_page: "PageSettingsPage", identifier: Input.Screen, **kwargs):
         self.page_settings_page = page_settings_page
@@ -75,6 +67,9 @@ class ScreenBar(Gtk.Frame):
 
         self.connect("map", self.on_map)
         self.load_from_changes()
+
+    def set_display_size(self, width: int, height: int) -> None:
+        self.image.set_display_size(width, height)
 
     def on_map(self, widget):
         self.load_from_changes()
@@ -133,17 +128,12 @@ class ScreenBar(Gtk.Frame):
 
 class ScreenBarImage(Gtk.Picture):
     def __init__(self, screenbar: ScreenBar, screen_size: tuple[int, int], **kwargs):
-        # Keep the aspect ratio of the physical screen
-        self.ui_width = SCREEN_UI_WIDTH
-        self.ui_height = round(SCREEN_UI_WIDTH * screen_size[1] / screen_size[0])
-
-        super().__init__(keep_aspect_ratio=True, can_shrink=True, content_fit=Gtk.ContentFit.SCALE_DOWN,
-                         halign=Gtk.Align.CENTER, hexpand=False,
-                         width_request=self.ui_width, height_request=self.ui_height,
-                         valign=Gtk.Align.CENTER, vexpand=False, css_classes=["plus-screenbar-image"],
+        super().__init__(can_shrink=True, content_fit=Gtk.ContentFit.FILL, css_classes=["plus-screenbar-image"],
                          **kwargs)
 
         self.screenbar = screenbar
+        self.full_image: Image.Image = None
+        self.thumbnail_size = screen_size
 
         self.on_map_tasks: list[callable] = []
         self.connect("map", self.on_map)
@@ -159,6 +149,15 @@ class ScreenBarImage(Gtk.Picture):
         controller = gl.app.main_win.get_active_controller()
         return controller.get_input(Input.Screen("sd-neo"))
 
+    def set_display_size(self, width: int, height: int) -> None:
+        self.set_size_request(width, height)
+        # On a scaled monitor one of these pixels stands for more than one real one
+        scale = self.get_scale_factor()
+        self.thumbnail_size = (width * scale, height * scale)
+
+        if self.full_image is not None:
+            self.set_image(self.full_image)
+
     def get_new_task_id(self):
         if self.latest_task_id is None:
             return 0
@@ -169,8 +168,11 @@ class ScreenBarImage(Gtk.Picture):
             self.on_map_tasks = [lambda: self.set_image(image)]
             return
 
-        thumbnail = image.copy()
-        thumbnail.thumbnail((self.ui_width, self.ui_height))
+        self.full_image = image
+
+        # The real screen does not turn its content back either when the deck is turned
+        thumbnail = image.rotate(-self.screenbar.deck_controller.deck.get_rotation(), expand=True)
+        thumbnail.thumbnail(self.thumbnail_size)
 
         pixbuf = image2pixbuf(thumbnail.convert("RGBA"), force_transparency=True)
         self.latest_task_id = self.get_new_task_id()

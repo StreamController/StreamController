@@ -47,9 +47,6 @@ class ScreenBar(Gtk.Frame):
 
         super().__init__(**kwargs)
         self.set_css_classes(["key-button-frame-hidden"])
-        self.set_halign(Gtk.Align.CENTER)
-        self.set_hexpand(True)
-        # self.set_size_request(80, 10)
 
         self.pixbuf = None
 
@@ -168,6 +165,9 @@ class ScreenBar(Gtk.Frame):
         else:
             controller.event_callback(self.identifier, TouchscreenEventType.SHORT, {"x": x, "y": y})
 
+    def set_display_size(self, width: int, height: int) -> None:
+        self.image.set_display_size(width, height)
+
     def get_screen_size(self) -> tuple[int, int]:
         # Rotation aware, so this is 100x800 when the deck sits on its side
         return self.deck_controller.get_touchscreen_image_size() or (800, 100)
@@ -226,33 +226,12 @@ class ScreenBar(Gtk.Frame):
         gl.app.main_win.sidebar.load_for_identifier(self.identifier, screen.state)
 
 class ScreenBarImage(Gtk.Picture):
-    # The keys and the screenbar sit in the same frame (.key-button-frame in
-    # style.css), which adds this much on each side of whatever it wraps
-    FRAME_INSET = 4 + 3 + 6  # padding + border + margin
-    # How much width one key of the grid takes up: its image plus that frame
-    KEY_FOOTPRINT = 75 + 2 * FRAME_INSET
-
     def __init__(self, screenbar: ScreenBar, **kwargs):
-        settings = gl.settings_manager.get_app_settings()
-        self.use_real_size = settings.get("ui", {}).get("real-button-size", False)
         self.screenbar = screenbar
+        self.thumbnail_size = screenbar.get_screen_size()
 
-        self.grid_extent = self._get_grid_extent()
-        self.preview_width, self.preview_height = self._get_preview_bounds()
-
-        if self.use_real_size:
-            super().__init__(keep_aspect_ratio=True, can_shrink=False, content_fit=Gtk.ContentFit.FILL,
-                             halign=Gtk.Align.CENTER, hexpand=True,
-                             width_request=self.preview_width, height_request=self.preview_height,
-                             valign=Gtk.Align.CENTER, vexpand=False, css_classes=["plus-screenbar-image"],
-                             **kwargs)
-        else:
-            # The request is only a floor so the strip can still shrink with the window
-            super().__init__(keep_aspect_ratio=True, can_shrink=True, content_fit=Gtk.ContentFit.SCALE_DOWN,
-                             halign=Gtk.Align.CENTER, hexpand=False,
-                             width_request=min(80, self.preview_width), height_request=min(10, self.preview_height),
-                             valign=Gtk.Align.CENTER, vexpand=False, css_classes=["plus-screenbar-image"],
-                             **kwargs)
+        super().__init__(can_shrink=True, content_fit=Gtk.ContentFit.FILL, css_classes=["plus-screenbar-image"],
+                         **kwargs)
 
         self.full_image: Image.Image = None
         self.thumbnail_image: Image.Image = None
@@ -313,44 +292,20 @@ class ScreenBarImage(Gtk.Picture):
         self.refresh_preview(dial_preview=dial_preview)
         return False
 
-    def _get_grid_extent(self) -> int:
-        """
-        How long the key grid is along the axis the strip runs on.
+    def set_display_size(self, width: int, height: int) -> None:
+        self.set_size_request(width, height)
+        # On a scaled monitor one of these pixels stands for more than one real one
+        scale = self.get_scale_factor()
+        self.thumbnail_size = (width * scale, height * scale)
 
-        The strip sits next to the grid on the device and spans its full length,
-        so the preview should do the same instead of being tied to a deck sized
-        constant - a Plus XL grid is more than twice as long as a Plus one.
-        """
-        deck = self.screenbar.deck_controller.deck
-        rows, columns = deck.key_layout()
-        # Turned onto its side the strip runs vertically, i.e. along the rows
-        keys_along_strip = rows if deck.get_rotation() % 180 else columns
-        # The strip has to leave room for its own frame to end up as long as the grid
-        return max(self.KEY_FOOTPRINT, keys_along_strip * self.KEY_FOOTPRINT - 2 * self.FRAME_INSET)
-
-    def _get_preview_bounds(self) -> tuple[int, int]:
-        """The strip scaled down to the length of the grid."""
-        return self._fit_into(self.screenbar.get_screen_size(), self.grid_extent, self.grid_extent)
-
-    @staticmethod
-    def _fit_into(size: tuple[int, int], max_width: int, max_height: int) -> tuple[int, int]:
-        width, height = size
-        if width <= 0 or height <= 0:
-            return max(1, max_width), max(1, max_height)
-        scale = min(max_width / width, max_height / height)
-        return max(1, int(width * scale)), max(1, int(height * scale))
-
-    def _get_preview_size(self) -> tuple[int, int]:
-        if self.full_image is None:
-            return self.preview_width, self.preview_height
-
-        return self._fit_into(self.full_image.size, self.grid_extent, self.grid_extent)
+        if self.full_image is not None:
+            self._rebuild_thumbnail()
+            self.refresh_preview()
 
     def _rebuild_thumbnail(self) -> None:
         if self.thumbnail_image is not None:
             self.thumbnail_image.close()
-        preview_size = self._get_preview_size()
-        self.thumbnail_image = self.full_image.resize(preview_size, Image.Resampling.LANCZOS)
+        self.thumbnail_image = self.full_image.resize(self.thumbnail_size, Image.Resampling.LANCZOS)
         self._rebuild_thumbnail_pixbuf()
 
     def _rebuild_thumbnail_pixbuf(self) -> None:

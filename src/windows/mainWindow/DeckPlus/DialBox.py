@@ -35,12 +35,10 @@ if TYPE_CHECKING:
     from src.windows.mainWindow.elements.PageSettingsPage import PageSettingsPage
     from src.backend.DeckManagement.DeckController import DeckController
 
-class DialBox(Gtk.Box):
+class DialBox(Gtk.Fixed):
     def __init__(self, deck_controller: "DeckController", page_settings_page: "PageSettingsPage", **kwargs):
         super().__init__(**kwargs)
         self.deck_controller = deck_controller
-        self.set_hexpand(True)
-        self.set_homogeneous(True)
         self.page_settings_page = page_settings_page
 
         self.dials: list[Dial] = []
@@ -48,16 +46,14 @@ class DialBox(Gtk.Box):
 
 
     def build(self):
-        # The dials sit along the touchscreen, so they stack the same way it does
-        if self.deck_controller.deck.get_rotation() % 180 == 0:
-            self.set_orientation(Gtk.Orientation.HORIZONTAL)
-        else:
-            self.set_orientation(Gtk.Orientation.VERTICAL)
-
         for i in range(self.deck_controller.deck.dial_count()):
             dial = Dial(self, Input.Dial(str(i)))
             self.dials.append(dial)
-            self.append(dial)
+            self.put(dial, 0, 0) # DeckConfig moves it to its place
+
+    def do_contains(self, x: float, y: float) -> bool:
+        # Only the dials can be clicked. On a Studio the box spans over the keys between them
+        return False
 
 
 class Dial(Gtk.Frame):
@@ -182,6 +178,9 @@ class Dial(Gtk.Frame):
 
 
 
+    def set_display_size(self, width: int, height: int) -> None:
+        self.image.set_size_request(width, height)
+
     def on_key(self, controller, keyval, keycode, state):
         # Handle arrow keys for software knob turning when dial is focused
         if keyval == Gdk.KEY_Left:
@@ -195,7 +194,7 @@ class Dial(Gtk.Frame):
     def on_scroll(self, gesture, dx, dy):
         if self.last_scroll:
             if time.time() - self.last_scroll < 0.17:
-                return
+                return True
         # print(Gdk.ScrollUnit.WHEEL)
         # print(gesture.get_current_event())
         if gesture.get_unit() == Gdk.ScrollUnit.WHEEL:
@@ -210,6 +209,8 @@ class Dial(Gtk.Frame):
             controller.event_callback(self.identifier, DialEventType.TURN, value)
 
         self.last_scroll = time.time()
+        # Do not scroll the deck as well
+        return True
 
     def on_click(self, gesture, n_press, x, y):
         if gesture.get_current_button() == 1 and n_press == 1:

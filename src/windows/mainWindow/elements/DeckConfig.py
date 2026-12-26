@@ -21,46 +21,54 @@ from src.backend.DeckManagement.InputIdentifier import Input
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw
+from gi.repository import Gtk, Adw, Gdk
 
 # Import own modules
 from src.windows.mainWindow.elements.KeyGrid import KeyGrid
 from src.windows.mainWindow.DeckPlus.ScreenBar import ScreenBar
 from src.windows.mainWindow.DeckPlus.DialBox import DialBox
 from src.windows.mainWindow.DeckNeo.ScreenRow import ScreenRow as NeoScreenRow
+from src.windows.mainWindow.elements.DeckGeometry import get_density, get_input_rects
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from src.windows.mainWindow.elements.PageSettingsPage import PageSettingsPage
 
-class DeckConfig(Gtk.Box):
+class DeckConfig(Gtk.Fixed):
+    """
+    A preview of the deck: everything has the size and the place it has on the real one
+    """
     def __init__(self, page_settings_page: "PageSettingsPage"):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, homogeneous=False,
-                         halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        super().__init__(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         self.page_settings_page = page_settings_page
 
         self.active_widget = None
         self.screenbar = None
         self.screen_row = None
+        self.monitor = None
         self.build()
+
+        self.connect("realize", self.on_realize)
+        self.connect("unrealize", self.on_unrealize)
+        self.connect("notify::scale-factor", self.place_inputs)
 
     def build(self):
         # Add key grid
         self.grid = KeyGrid(self.page_settings_page.deck_controller, self.page_settings_page)
-        self.append(self.grid)
+        self.put(self.grid, 0, 0)
 
         if self.page_settings_page.deck_controller.deck.is_touch():
             self.screenbar = ScreenBar(self.page_settings_page, Input.Touchscreen("sd-plus"))
-            self.append(self.screenbar)
+            self.put(self.screenbar, 0, 0)
         elif self.page_settings_page.deck_controller.has_screen():
             self.screen_row = NeoScreenRow(self.page_settings_page)
             self.screenbar = self.screen_row.screenbar
-            self.append(self.screen_row)
+            self.put(self.screen_row, 0, 0)
 
         self.dial_box = DialBox(self.page_settings_page.deck_controller, self.page_settings_page)
-        self.append(self.dial_box)
+        self.put(self.dial_box, 0, 0)
 
-        self.apply_rotation_layout()
+        self.place_inputs()
 
         self.update_sticky_markers()
 
@@ -105,7 +113,7 @@ class DeckConfig(Gtk.Box):
         return self.screenbar
 
     def rebuild_for_rotation(self):
-        """Re-create the parts whose size depends on the rotation, then re-lay them out."""
+        """Re-create the parts, their number of rows and columns depends on the rotation."""
         # Whatever was selected is about to be destroyed
         self.active_widget = None
 
@@ -117,32 +125,53 @@ class DeckConfig(Gtk.Box):
         self.screen_row = None
         self.build()
 
-    def apply_rotation_layout(self):
-        """
-        Lay the parts out the way the deck is physically oriented.
+    def place_inputs(self, *args) -> None:
+        """Give every input the size and the place it has on the real deck"""
+        rects = get_input_rects(self.page_settings_page.deck_controller.deck, get_density(self.monitor))
 
-        Unrotated the order top to bottom is grid, screenbar, dials. Turning the deck
-        clockwise (90) moves the top to the right, turning it the other way (270)
-        moves it to the left.
-        """
-        rotation = self.page_settings_page.deck_controller.deck.get_rotation()
+        inputs: dict[Gtk.Fixed, list[Gtk.Widget]] = {}
+        for widget in self.get_input_widgets():
+            parent = widget.get_parent()
+            if widget.identifier in rects:
+                rect = rects[widget.identifier]
+                widget.set_display_size(rect.width, rect.height)
+                inputs.setdefault(parent, []).append(widget)
+            elif parent is not None:
+                # The deck has no key in this place
+                parent.remove(widget)
 
-        children = [self.grid]
-        screen_child = self.get_screen_child()
-        if screen_child is not None:
-            children.append(screen_child)
-        children.append(self.dial_box)
+        for parent, widgets in inputs.items():
+            left = top = 0
+            if parent is not self:
+                left = min(rects[widget.identifier].x for widget in widgets)
+                top = min(rects[widget.identifier].y for widget in widgets)
+                self.move(parent, left, top)
+            for widget in widgets:
+                # This also moves the frame around the display, but that is the same for all of them
+                parent.move(widget, rects[widget.identifier].x - left, rects[widget.identifier].y - top)
 
-        if rotation % 180 == 0:
-            self.set_orientation(Gtk.Orientation.VERTICAL)
-            if rotation == 180:
-                children.reverse()
-        else:
-            self.set_orientation(Gtk.Orientation.HORIZONTAL)
-            if rotation == 90:
-                children.reverse()
+    def on_realize(self, widget) -> None:
+        self.surface = self.get_native().get_surface()
+        self.surface_handlers = [self.surface.connect("enter-monitor", self.update_monitor),
+                                 self.surface.connect("leave-monitor", self.update_monitor)]
+        self.update_monitor()
 
-        previous = None
-        for child in children:
-            self.reorder_child_after(child, previous)
-            previous = child
+    def on_unrealize(self, widget) -> None:
+        for handler in self.surface_handlers:
+            self.surface.disconnect(handler)
+        self.set_monitor(None)
+
+    def update_monitor(self, *args) -> None:
+        """Follow the window to another monitor, a mm can have a different number of pixels there"""
+        display = self.get_display()
+        # Not on any monitor before it is shown for the first time
+        self.set_monitor(display.get_monitor_at_surface(self.surface) or display.get_monitors().get_item(0))
+        self.place_inputs()
+
+    def set_monitor(self, monitor: Gdk.Monitor | None) -> None:
+        if self.monitor is not None:
+            self.monitor.disconnect(self.monitor_handler)
+        self.monitor = monitor
+        if monitor is not None:
+            # Changes with the resolution and the scale
+            self.monitor_handler = monitor.connect("notify::geometry", self.place_inputs)

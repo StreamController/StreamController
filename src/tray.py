@@ -30,6 +30,7 @@ class TrayIcon(DBusTrayIcon):
         super().__init__(self.menu, self.IndicatorPath, self.MenuPath, self.AppId, "StreamController")
         self.set_icon(self.IconName, path=self.get_icon_theme_path(), pixmaps=self.get_icon_pixmaps())
         self.set_tooltip("StreamController")
+        self.sni_service.on_activate = self.on_show
 
         self.main_win = None
         self.show_about_action = None
@@ -92,6 +93,9 @@ class TrayIcon(DBusTrayIcon):
 
     @log.catch
     def on_show(self):
+        # Wayland only lets a window come to the front with the token of the click that asked for it
+        if self.sni_service.activation_token:
+            self.main_win.set_startup_id(self.sni_service.activation_token)
         self.main_win.present()
 
     @log.catch
@@ -104,7 +108,7 @@ class TrayIcon(DBusTrayIcon):
 
     @log.catch
     def on_about(self):
-        self.main_win.present()
+        self.on_show()
         self.show_about_action.activate()
 
     @log.catch

@@ -21,7 +21,15 @@ SNI_NODE_INFO = Gio.DBusNodeInfo.new_for_xml("""
         <property name="ItemIsMenu" type="b" access="read"/>
         <property name="IconName" type="s" access="read"/>
         <property name="IconThemePath" type="s" access="read"/>
+        <property name="IconPixmap" type="a(iiay)" access="read"/>
         <property name="Status" type="s" access="read"/>
+        <method name="Activate">
+            <arg type="i" name="x" direction="in"/>
+            <arg type="i" name="y" direction="in"/>
+        </method>
+        <method name="ProvideXdgActivationToken">
+            <arg type="s" name="token" direction="in"/>
+        </method>
         <signal name="NewIcon"/>
         <signal name="NewTooltip"/>
 
@@ -327,10 +335,14 @@ class StatusNotifierItemService(DBusService):
     Status = 'Active'
     IconName = 'alienarena'
     IconThemePath = ''
+    IconPixmap = []
     ToolTip = ('', [], 'Safe Eyes', '')
     XAyatanaLabel = ""
-    ItemIsMenu = True
+    ItemIsMenu = False
     Menu = None
+
+    on_activate = None
+    activation_token = ""
 
     def __init__(self, session_bus, menu_items, path=DBusPath, menu_path=""):
         super().__init__(
@@ -406,12 +418,21 @@ class StatusNotifierItemService(DBusService):
         self._menu.unregister()
         self.registered = False
 
+    def Activate(self, x, y):
+        if self.on_activate is not None:
+            self.on_activate()
+
+    def ProvideXdgActivationToken(self, token):
+        # Hosts send this right before Activate and before every click in the menu
+        self.activation_token = token
+
     def set_items(self, items):
         self._menu.set_items(items)
 
-    def set_icon(self, icon, path: str = ""):
+    def set_icon(self, icon, path: str = "", pixmaps: list = ()):
         self.IconName = icon
         self.IconThemePath = path
+        self.IconPixmap = list(pixmaps)
 
         self.emit_signal(
             'NewIcon'
@@ -455,8 +476,8 @@ class DBusTrayIcon:
         if title != "":
             self.sni_service.Title = title
 
-    def set_icon(self, icon, path: str = ""):
-        self.sni_service.set_icon(icon, path)
+    def set_icon(self, icon, path: str = "", pixmaps: list = ()):
+        self.sni_service.set_icon(icon, path, pixmaps)
 
     def set_tooltip(self, title, description = ""):
         self.sni_service.set_tooltip(title, description)

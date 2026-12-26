@@ -1325,6 +1325,9 @@ class DeckController:
         if self.background.video is not None:
             self.background.video.close()
             self.background.video = None
+        if self.background.standby_video is not None:
+            self.background.standby_video.close()
+            self.background.standby_video = None
         if self.background.image is not None:
             self.background.image.close()
             self.background.image = None
@@ -1466,6 +1469,8 @@ class DeckController:
         # Everything below is layout dependent, so tear it down before the layout changes
         self.clear_media_player_tasks()
         self.close_image_ressources()
+        # Its tiles are cut for the old layout, load_page would skip it as unchanged
+        self._last_background_signature = None
 
         self.deck.set_rotation(value)
 

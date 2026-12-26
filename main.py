@@ -351,7 +351,11 @@ def quit_running():
             time.sleep(5)
 
         else:
-            action_interface.Activate("reopen", [], [])
+            open_window = gl.argparser.parse_args().open
+            if open_window is not None:
+                action_interface.Activate("open-window", [open_window], {})
+            else:
+                action_interface.Activate("reopen", [], [])
             log.info("Already running, exiting")
             sys.exit(0)
 

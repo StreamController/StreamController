@@ -133,6 +133,10 @@ class App(Adw.Application):
         on_quit_action.connect("activate", self.on_quit)
         self.add_action(on_quit_action)
 
+        on_open_window_action = Gio.SimpleAction.new("open-window", GLib.VariantType("s"))
+        on_open_window_action.connect("activate", self.on_open_window)
+        self.add_action(on_open_window_action)
+
         self.add_signals()
 
         # Do tasks
@@ -151,11 +155,19 @@ class App(Adw.Application):
 
         log.success("Finished loading app")
 
+        open_window = gl.argparser.parse_args().open
+        if open_window is not None:
+            self.activate_action("open-window", GLib.Variant("s", open_window))
+
     def on_reopen(self, *args, **kwargs):
         self.ensure_main_window(present=True)
         log.info("awake")
 
         self.show_donate(ignore_background_launch=True)
+
+    def on_open_window(self, action, parameter):
+        # parameter is one of the choices of --open
+        self.ensure_main_window().activate_action(f"win.open-{parameter.get_string()}", None)
 
     def ensure_ui_services(self):
         from src.backend.AssetManagerBackend import AssetManagerBackend

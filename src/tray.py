@@ -3,6 +3,7 @@ import sys
 import glob
 import subprocess
 from gi.repository import GLib
+from PIL import Image
 from loguru import logger as log
 import globals as gl
 from src.backend.trayicon import DBusTrayIcon, DBusMenu
@@ -12,6 +13,7 @@ class TrayIcon(DBusTrayIcon):
     IndicatorPath = "/org/ayatana/NotificationItem/com_core447_StreamController_TrayIcon"
     AppId = "com.core447.StreamController.TrayIcon"
     IconName = "com.core447.StreamController"
+    PixmapSizes = (22, 32, 48, 64)
 
     def __init__(self):
         if gl.IS_MAC:
@@ -26,7 +28,7 @@ class TrayIcon(DBusTrayIcon):
         self.menu.add_menu_item(7, "Quit", callback=self.on_quit)
         self.menu.add_menu_item(8, "Quit and Restart", callback=self.on_restart)
         super().__init__(self.menu, self.IndicatorPath, self.MenuPath, self.AppId, "StreamController")
-        self.set_icon(self.IconName, path=self.get_icon_theme_path())
+        self.set_icon(self.IconName, path=self.get_icon_theme_path(), pixmaps=self.get_icon_pixmaps())
         self.set_tooltip("StreamController")
 
         self.main_win = None
@@ -51,6 +53,22 @@ class TrayIcon(DBusTrayIcon):
 
         log.info(f"{self.IconName} is not in an installed icon theme, pointing the tray at our own assets")
         return os.path.join(gl.MAIN_PATH, "Assets", "icons")
+
+    @log.catch(default=[])
+    def get_icon_pixmaps(self) -> list[tuple[int, int, bytes]]:
+        """
+        The icon as (width, height, ARGB32 in network byte order), for hosts that can't resolve
+        IconName. Plasma only looks for icon theme directories when it starts, so if ours was
+        created later (e.g. by the first system Flatpak) the icon stays blank until the next login.
+        """
+        path = os.path.join(gl.MAIN_PATH, "Assets", "icons", "hicolor", "512x512", "apps", f"{self.IconName}.png")
+        pixmaps = []
+        with Image.open(path) as image:
+            image = image.convert("RGBA")
+            for size in self.PixmapSizes:
+                r, g, b, a = image.resize((size, size), Image.Resampling.LANCZOS).split()
+                pixmaps.append((size, size, Image.merge("RGBA", (a, r, g, b)).tobytes()))
+        return pixmaps
 
     @log.catch
     def initialize(self, main_win):

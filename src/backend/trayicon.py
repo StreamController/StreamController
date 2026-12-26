@@ -21,6 +21,7 @@ SNI_NODE_INFO = Gio.DBusNodeInfo.new_for_xml("""
         <property name="ItemIsMenu" type="b" access="read"/>
         <property name="IconName" type="s" access="read"/>
         <property name="IconThemePath" type="s" access="read"/>
+        <property name="IconPixmap" type="a(iiay)" access="read"/>
         <property name="Status" type="s" access="read"/>
         <signal name="NewIcon"/>
         <signal name="NewTooltip"/>
@@ -327,6 +328,7 @@ class StatusNotifierItemService(DBusService):
     Status = 'Active'
     IconName = 'alienarena'
     IconThemePath = ''
+    IconPixmap = []
     ToolTip = ('', [], 'Safe Eyes', '')
     XAyatanaLabel = ""
     ItemIsMenu = True
@@ -409,9 +411,10 @@ class StatusNotifierItemService(DBusService):
     def set_items(self, items):
         self._menu.set_items(items)
 
-    def set_icon(self, icon, path: str = ""):
+    def set_icon(self, icon, path: str = "", pixmaps: list = ()):
         self.IconName = icon
         self.IconThemePath = path
+        self.IconPixmap = list(pixmaps)
 
         self.emit_signal(
             'NewIcon'
@@ -455,8 +458,8 @@ class DBusTrayIcon:
         if title != "":
             self.sni_service.Title = title
 
-    def set_icon(self, icon, path: str = ""):
-        self.sni_service.set_icon(icon, path)
+    def set_icon(self, icon, path: str = "", pixmaps: list = ()):
+        self.sni_service.set_icon(icon, path, pixmaps)
 
     def set_tooltip(self, title, description = ""):
         self.sni_service.set_tooltip(title, description)

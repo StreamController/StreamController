@@ -236,7 +236,7 @@ class Screensaver(Adw.PreferencesRow):
         self.media_selector_label = Gtk.Label(label=gl.lm.get("deck.deck-group.media-to-show"), hexpand=True, xalign=0)
         self.config_box.append(self.media_selector_label)
 
-        self.media_selector_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER)
+        self.media_selector_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER, margin_bottom=15)
         self.config_box.append(self.media_selector_box)
 
         self.media_selector_button = Gtk.Button(label=gl.lm.get("deck.deck-group.media-select-label"), css_classes=["page-settings-media-selector"])

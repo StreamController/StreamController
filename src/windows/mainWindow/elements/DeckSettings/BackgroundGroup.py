@@ -84,7 +84,7 @@ class BackgroundMediaRow(Adw.PreferencesRow):
         self.media_source = PlainMediaSourceControls()
         self.config_box.append(self.media_source.source_widget)
 
-        self.media_selector = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER)
+        self.media_selector = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.CENTER, margin_bottom=15)
         self.config_box.append(self.media_selector)
 
         self.media_selector_image = Gtk.Image() # Will be bound to the button by self.set_thumbnail()

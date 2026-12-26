@@ -35,7 +35,7 @@ from rpyc.core import netref
 
 # Import own modules
 from GtkHelper.GenerativeUI.GenerativeUI import GenerativeUI
-from src.backend.DeckManagement.HelperMethods import is_image, is_svg, is_video
+from src.backend.DeckManagement.HelperMethods import get_terminal_command, is_image, is_svg, is_video
 from src.backend.DeckManagement.Subclasses.KeyImage import InputImage
 from src.backend.DeckManagement.Subclasses.KeyVideo import InputVideo
 from src.backend.DeckManagement.Subclasses.KeyLabel import KeyLabel
@@ -576,16 +576,12 @@ class ActionCore(rpyc.Service):
             raise ValueError(f"Backend path does not exist: {backend_path}")
 
         ## Launch
+        command = ""
+        if venv_path is not None:
+            command = f". {venv_path}/bin/activate && "
+        command += f"python3 {backend_path} --port={port}"
         if open_in_terminal:
-            command = "gnome-terminal -- bash -c '"
-            if venv_path is not None:
-                command += f". {venv_path}/bin/activate && "
-            command += f"python3 {backend_path} --port={port}; exec $SHELL'"
-        else:
-            command = ""
-            if venv_path is not None:
-                command = f". {venv_path}/bin/activate && "
-            command += f"python3 {backend_path} --port={port}"
+            command = get_terminal_command(command)
 
         log.info(f"Launching backend: {command}")
         self.backend_launch_pending = True

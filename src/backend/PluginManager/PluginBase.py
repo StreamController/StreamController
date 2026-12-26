@@ -34,6 +34,7 @@ import globals as gl
 
 # Import own modules
 from locales.LegacyLocaleManager import LegacyLocaleManager
+from src.backend.DeckManagement.HelperMethods import get_terminal_command
 from src.backend.PluginManager.ActionHolder import ActionHolder
 from src.backend.PluginManager.EventHolder import EventHolder
 from src.backend.Utils.AtomicSaveUtils import atomic_save_json
@@ -664,16 +665,12 @@ class PluginBase(rpyc.Service):
         port = self.server.port
 
         # Construct the command to launch the backend
+        command = ""
+        if venv_path is not None:
+            command = f". {venv_path}/bin/activate && "
+        command += f"python3 {backend_path} --port={port}"
         if open_in_terminal:
-            command = "gnome-terminal -- bash -c '"
-            if venv_path is not None:
-                command += f". {venv_path}/bin/activate && "
-            command += f"python3 {backend_path} --port={port}; exec $SHELL'"
-        else:
-            command = ""
-            if venv_path is not None:
-                command = f". {venv_path}/bin/activate && "
-            command += f"python3 {backend_path} --port={port}"
+            command = get_terminal_command(command)
 
         log.info(f"Launching backend: {command}")
         self.backend_launch_pending = True

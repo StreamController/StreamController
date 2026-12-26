@@ -17,6 +17,7 @@ from functools import lru_cache
 import hashlib
 from io import BytesIO
 import os
+import shlex
 import subprocess
 import matplotlib.font_manager
 import sys
@@ -386,6 +387,22 @@ def run_command(command: str):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=os.path.expanduser("~"))
     except (FileNotFoundError, OSError) as e:
         log.error(f"Failed to run command {" ".join(argv)}: {e}")
+
+def get_terminal_command(command: str) -> str:
+    """
+    Returns the shell command that runs the given one in a new terminal window and keeps the window open afterwards
+    """
+    host, shell = "", "bash"
+    if is_flatpak():
+        # Terminals are only available outside of the sandbox, but the command has to run in one
+        host, shell = "flatpak-spawn --host ", "flatpak run --command=bash $FLATPAK_ID"
+
+    # xdg-terminal-exec opens the terminal chosen by the user, but isn't installed everywhere
+    for terminal in ("xdg-terminal-exec", "gnome-terminal --", "konsole -e", "x-terminal-emulator -e"):
+        if subprocess.call(f"{host}which {terminal.split()[0]}", shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:
+            break
+
+    return f"{host}{terminal} {shell} -c {shlex.quote(f'{command}; exec bash')}"
 
 def open_web(url):
     if not url.startswith("http"):

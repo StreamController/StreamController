@@ -58,7 +58,8 @@ class DeckSettingsPage(Gtk.Overlay):
         self.clamp = Adw.Clamp()
         self.scrolled_window.set_child(self.clamp)
 
-        self.clamp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        # The margin lets the last settings scroll clear of the floating sticky actions button
+        self.clamp_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, margin_bottom=80)
         self.clamp.set_child(self.clamp_box)
         
         self.general_group = GeneralGroup(self)

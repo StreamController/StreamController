@@ -59,7 +59,7 @@ class ActionManager(Gtk.Box):
         self.action_group = ActionGroup(self.sidebar)
         self.main_box.append(self.action_group)
 
-        self.main_box.set_margin_bottom(50)
+        self.main_box.set_margin_bottom(12)
 
     def load_for_identifier(self, identifier: InputIdentifier, state: int):
         self.action_group.load_for_identifier(identifier, state)

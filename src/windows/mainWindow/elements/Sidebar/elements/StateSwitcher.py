@@ -22,7 +22,8 @@ import globals as gl
 
 class StateSwitcher(Gtk.ScrolledWindow):
     def __init__(self, type, **kwargs):
-        super().__init__(**kwargs)
+        # Only scrolls sideways - otherwise it is as tall as a vertical scrollbar needs to be
+        super().__init__(vscrollbar_policy=Gtk.PolicyType.NEVER, **kwargs)
         self.type = type
 
         self.switch_callbacks: list[callable] = []
@@ -33,7 +34,8 @@ class StateSwitcher(Gtk.ScrolledWindow):
     def build(self):
         self.stack = Gtk.Stack()
 
-        self.main_box = Gtk.Box(overflow=Gtk.Overflow.HIDDEN, css_classes=["state-switcher-box", "linked"], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+        # The margin keeps the scrollbar, which shows up with many states, off the buttons
+        self.main_box = Gtk.Box(overflow=Gtk.Overflow.HIDDEN, css_classes=["state-switcher-box", "linked"], valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, margin_bottom=12)
         self.set_child(self.main_box)
 
         self.switcher = Gtk.StackSwitcher(stack=self.stack, css_classes=["state-switcher"])

@@ -12,6 +12,9 @@
   min-width: 150px;
   min-height: 150px;
 }
+.page-settings-media-selector image{
+  -gtk-icon-size: 150px;
+}
 .red-color{
   color: #C01C28;
 }

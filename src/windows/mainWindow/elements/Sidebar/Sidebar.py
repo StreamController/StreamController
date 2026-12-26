@@ -306,25 +306,25 @@ class KeyEditor(Gtk.Box):
         self.main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, vexpand=True)
         self.scrolled_window.set_child(self.main_box)
 
-        self.state_switcher = StateSwitcher("keys", margin_start=20, margin_end=20, margin_top=10, margin_bottom=10, hexpand=True)
+        self.state_switcher = StateSwitcher("keys", margin_start=20, margin_end=20, margin_top=10, hexpand=True)
         self.state_switcher.add_switch_callback(self.on_state_switch)
         self.state_switcher.add_add_new_callback(self.on_add_new_state)
         self.state_switcher.set_n_states(0)
         self.main_box.append(self.state_switcher)
 
-        self.icon_selector = IconSelector(sidebar, halign=Gtk.Align.CENTER, margin_top=30)
+        self.icon_selector = IconSelector(sidebar, halign=Gtk.Align.CENTER, margin_top=12)
         self.main_box.append(self.icon_selector)
 
-        self.image_editor = ImageEditor(sidebar, margin_top=90)
+        self.image_editor = ImageEditor(sidebar, margin_top=12)
         self.main_box.append(self.image_editor)
 
-        self.background_editor = BackgroundEditor(sidebar, margin_top=25)
+        self.background_editor = BackgroundEditor(sidebar, margin_top=12)
         self.main_box.append(self.background_editor)
 
-        self.label_editor = LabelEditor(sidebar, margin_top=25)
+        self.label_editor = LabelEditor(sidebar, margin_top=12)
         self.main_box.append(self.label_editor)
 
-        self.action_editor = ActionManager(sidebar, margin_top=25, width_request=400)
+        self.action_editor = ActionManager(sidebar, margin_top=12, width_request=400)
         self.main_box.append(self.action_editor)
 
         self.remove_state_button = Gtk.Button(label="Remove State", css_classes=["destructive-action"], margin_top=15, margin_bottom=15, margin_start=15, margin_end=15)

@@ -87,8 +87,6 @@
 }
 .key-button{
   border-radius: 10px;
-  min-width:75px;	
-	min-height:75px;
   padding-left: 0px;
   padding-right: 0px;
   padding-top: 0px;
@@ -408,14 +406,12 @@ row.action-row-dragging {
   background-color: #363636;
 }
 .dial {
-  min-width:75px;	
-  min-height:75px;
   padding-left: 0px;
   padding-right: 0px;
   padding-top: 0px;
   padding-bottom: 0px;
   background-color: #363636;
-  border-radius: 50px;
+  border-radius: 99999px;
 }
 .dial-frame {
   border-radius:99999px;

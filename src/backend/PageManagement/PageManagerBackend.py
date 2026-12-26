@@ -667,7 +667,7 @@ class PageManagerBackend:
 
         self.set_page_settings(path, settings)
 
-    def overwrite_background_settings(self, path: str, overwrite: bool = None, show: bool = None, fps: int = None, loop: bool = None, media_path: str = None, source: str = None, folder_path: str = None, rotation_interval: int = None):
+    def overwrite_background_settings(self, path: str, overwrite: bool = None, show: bool = None, fps: int = None, loop: bool = None, media_path: str = None, source: str = None, folder_path: str = None, rotation_interval: int = None, framing: dict = None):
         settings = self.get_page_settings(path)
         background_settings = settings.get("background", {})
 
@@ -687,6 +687,8 @@ class PageManagerBackend:
             background_settings["folder-path"] = folder_path
         if rotation_interval is not None:
             background_settings["rotation-interval"] = rotation_interval
+        if framing is not None:
+            background_settings["framing"] = framing
 
         settings["background"] = background_settings
         self.set_page_settings(path, settings)

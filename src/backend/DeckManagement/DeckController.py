@@ -1164,6 +1164,7 @@ class DeckController:
         source = config.get("source", "file")
         folder_path = config.get("folder-path")
         rotation_interval = int(config.get("rotation-interval", 5))
+        framing = config.get("framing", {})
 
         background_signature = (
             bool(config.get("media-path")),
@@ -1173,6 +1174,7 @@ class DeckController:
             source,
             folder_path,
             rotation_interval,
+            framing,
         )
         if not force_reload and background_signature == self._last_background_signature:
             log.debug(f"[page-switch-phase] deck={self.safe_serial_number()} phase=background skip=unchanged")
@@ -1194,6 +1196,7 @@ class DeckController:
                 update=update,
                 loop=config.get("loop", False),
                 fps=config.get("fps", 30),
+                framing=framing,
             )
         log.debug(f"[page-switch-phase] deck={self.safe_serial_number()} phase=background ms={(time.time() - start) * 1000:.1f}")
 
@@ -1960,7 +1963,8 @@ class Background:
         if update:
             self.deck_controller.update_all_inputs()
 
-    def set_from_path(self, path: str, fps: int = 30, loop: bool = True, update: bool = True, allow_keep: bool = True) -> None:
+    def set_from_path(self, path: str, fps: int = 30, loop: bool = True, update: bool = True, allow_keep: bool = True, framing: dict = None) -> None:
+        framing = framing or {}
         if path == "":
             path = None
         if path is None:
@@ -1972,25 +1976,25 @@ class Background:
                 self.deck_controller.update_all_inputs()
         elif is_video(path):
             if allow_keep:
-                if self.video is not None and self.video.video_path == path:
+                if self.video is not None and self.video.video_path == path and self.video.framing == framing:
                     self.video.page = self.deck_controller.active_page
                     self.video.fps = fps
                     self.video.loop = loop
                     return
-                if self.video is None and self.standby_video is not None and self.standby_video.video_path == path:
+                if self.video is None and self.standby_video is not None and self.standby_video.video_path == path and self.standby_video.framing == framing:
                     self.standby_video.page = self.deck_controller.active_page
                     self.standby_video.fps = fps
                     self.standby_video.loop = loop
                     self.set_video(self.standby_video, update=update)
                     return
-            self.set_video(BackgroundVideo(self.deck_controller, path, loop=loop, fps=fps), update=update)
+            self.set_video(BackgroundVideo(self.deck_controller, path, loop=loop, fps=fps, framing=framing), update=update)
         else:
             if path is None:
                 return
             if not os.path.isfile(path):
                 return
             with Image.open(path) as image:
-                self.set_image(BackgroundImage(self.deck_controller, image.copy()), update=update)
+                self.set_image(BackgroundImage(self.deck_controller, image.copy(), framing), update=update)
 
     def update_tiles(self) -> None:
         old_tiles = self.tiles # Why store them and close them later? So that there is not key error if the media threads fetches them during the update
@@ -2009,9 +2013,10 @@ class Background:
         del old_tiles
 
 class BackgroundImage:
-    def __init__(self, deck_controller: DeckController, image: Image) -> None:
+    def __init__(self, deck_controller: DeckController, image: Image, framing: dict = None) -> None:
         self.deck_controller = deck_controller
         self.image = image
+        self.framing = framing or {} # Arguments for fit_framed
 
     def close(self) -> None:
         if self.image is not None:
@@ -2037,7 +2042,7 @@ class BackgroundImage:
 
         # Convert to RGBA first to preserve transparency, then resize
         img_rgba = self.image.convert("RGBA")
-        return ImageOps.fit(img_rgba, full_deck_image_size, Image.LANCZOS)
+        return fit_framed(img_rgba, full_deck_image_size, Image.LANCZOS, **self.framing)
     
     def crop_key_image_from_deck_sized_image(self, image: Image.Image, key):
         deck = self.deck_controller.deck
@@ -2082,7 +2087,7 @@ class BackgroundImage:
         self.image = None
 
 class BackgroundVideo(BackgroundVideoCache):
-    def __init__(self, deck_controller: DeckController, video_path: str, loop: bool = True, fps: int = 30) -> None:
+    def __init__(self, deck_controller: DeckController, video_path: str, loop: bool = True, fps: int = 30, framing: dict = None) -> None:
         self.deck_controller = deck_controller
         self.video_path = video_path
         self.loop = loop
@@ -2092,7 +2097,7 @@ class BackgroundVideo(BackgroundVideoCache):
 
         self.active_frame: int = -1
 
-        super().__init__(video_path, deck_controller=deck_controller)
+        super().__init__(video_path, deck_controller=deck_controller, framing=framing)
 
     def get_next_tiles(self) -> list[Image.Image]:
         # return [self.deck_controller.generate_alpha_key() for _ in range(self.deck_controller.deck.key_count())]
@@ -2148,7 +2153,7 @@ class BackgroundVideo(BackgroundVideoCache):
         # Resize the image to suit the StreamDeck's full image size. We use the
         # helper function in Pillow's ImageOps module so that the image's aspect
         # ratio is preserved.
-        return ImageOps.fit(frame, full_deck_image_size, Image.Resampling.HAMMING)
+        return fit_framed(frame, full_deck_image_size, Image.Resampling.HAMMING, **self.framing)
     
     def crop_key_image_from_deck_sized_image(self, image: Image.Image, key):
         key_spacing = self.deck_controller.key_spacing

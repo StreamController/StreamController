@@ -88,6 +88,53 @@ def crop_key_image_from_deck_sized_image(deck, image, key):
 
         return PILHelper.to_native_format(deck, key_image), key_image
 
+def snap_to_edges(start, length, area_length):
+    """Closest position without empty space, an image that is smaller than the area stays between its edges."""
+    gap = area_length - length
+    return min(max(start, min(gap, 0)), max(gap, 0))
+
+def get_framed_rect(image_size, area_size, zoom = 1.0, x = 0.5, y = 0.5, snap = True):
+    """
+    Where an image gets drawn on an area, eg. on the keys of a deck.
+
+    Args:
+        zoom (float): 1 is the smallest size that covers the whole area.
+        x, y (float): The point of the image, from 0 to 1, that is in the center of the area.
+        snap (bool): Correct positions that leave empty space on this area, see snap_to_edges.
+
+    Returns:
+        tuple[float]: left, top, width and height of the image.
+    """
+    area_width, area_height = area_size
+    scale = max(area_width / image_size[0], area_height / image_size[1]) * zoom
+    width, height = image_size[0] * scale, image_size[1] * scale
+    left, top = area_width / 2 - x * width, area_height / 2 - y * height
+    if snap:
+        left, top = snap_to_edges(left, width, area_width), snap_to_edges(top, height, area_height)
+    return left, top, width, height
+
+def fit_framed(image, size, resample, zoom = 1.0, x = 0.5, y = 0.5, snap = True):
+    """
+    Like ImageOps.fit, but zoomed and moved as described in get_framed_rect.
+    Parts of the area that the image does not reach are transparent.
+    """
+    if (zoom, x, y) == (1, 0.5, 0.5):
+        return ImageOps.fit(image, size, resample)
+
+    left, top, width, height = get_framed_rect(image.size, size, zoom, x, y, snap)
+    scale = width / image.width
+
+    # Only scale the visible part, the whole image could get huge at a high zoom
+    start_x, start_y = max(0, round(left)), max(0, round(top))
+    end_x, end_y = min(size[0], round(left + width)), min(size[1], round(top + height))
+
+    result = Image.new("RGBA", size)
+    if start_x < end_x and start_y < end_y:
+        box = (max(0, (start_x - left) / scale), max(0, (start_y - top) / scale),
+               min(image.width, (end_x - left) / scale), min(image.height, (end_y - top) / scale))
+        result.paste(image.resize((end_x - start_x, end_y - start_y), resample, box=box), (start_x, start_y))
+    return result
+
 def shrink_image(image):
         image = image.resize((50, 50), Image.Resampling.LANCZOS)
         bg = Image.new("RGB", (72, 72), (0, 0, 0))

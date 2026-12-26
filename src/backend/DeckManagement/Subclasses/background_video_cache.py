@@ -6,13 +6,14 @@ import sys
 import threading
 import time
 from collections import OrderedDict
-from PIL import Image, ImageOps
+from PIL import Image
 import cv2
 from StreamDeck.ImageHelpers import PILHelper
 import indexed_bzip2 as ibz2
 from loguru import logger as log
 
 import globals as gl
+from src.backend.DeckManagement.ImageHelpers import fit_framed
 from src.backend.Utils.AtomicSaveUtils import atomic_write
 
 VID_CACHE = os.path.join(gl.DATA_PATH, "cache", "videos")
@@ -26,8 +27,9 @@ if TYPE_CHECKING:
     from src.backend.DeckManagement.DeckController import DeckController
 
 class BackgroundVideoCache:
-    def __init__(self, video_path, deck_controller: "DeckController") -> None:
+    def __init__(self, video_path, deck_controller: "DeckController", framing: dict = None) -> None:
         self.deck_controller = deck_controller
+        self.framing = framing or {} # Arguments for fit_framed
         self.lock = threading.Lock()
 
         self.video_path = video_path
@@ -158,7 +160,7 @@ class BackgroundVideoCache:
         # Resize the image to suit the StreamDeck's full image size. We use the
         # helper function in Pillow's ImageOps module so that the image's aspect
         # ratio is preserved.
-        return ImageOps.fit(frame, full_deck_image_size, Image.Resampling.HAMMING)
+        return fit_framed(frame, full_deck_image_size, Image.Resampling.HAMMING, **self.framing)
     
     def crop_key_image_from_deck_sized_image(self, image: Image.Image, key):
         # deck = self.deck_controller.deck
@@ -211,6 +213,11 @@ class BackgroundVideoCache:
                 _VIDEO_HASH_CACHE[cache_key] = digest
         return digest
         
+    def get_cache_path(self) -> str:
+        # The cached frames are already framed, so every framing needs its own file
+        name = "_".join([self.video_md5, *(f"{key}{value}" for key, value in sorted(self.framing.items()))])
+        return os.path.join(VID_CACHE, self.key_layout_str, f"{name}.cache")
+
     def save_cache_threaded(self):
         t = threading.Thread(target=self.save_cache, name="save_video_cache")
         t.start()
@@ -225,7 +232,7 @@ class BackgroundVideoCache:
         self.cache_stored = True
         
         start = time.time()
-        cache_path = os.path.join(VID_CACHE, self.key_layout_str, f"{self.video_md5}.cache")
+        cache_path = self.get_cache_path()
         os.makedirs(os.path.dirname(cache_path), exist_ok=True)
 
         data = self.cache.copy()
@@ -243,7 +250,7 @@ class BackgroundVideoCache:
     def load_cache(self, key_index: int = None):
         if self._closed:
             return
-        cache_path = os.path.join(VID_CACHE, self.key_layout_str, f"{self.video_md5}.cache")
+        cache_path = self.get_cache_path()
         if not os.path.exists(cache_path):
             return
         

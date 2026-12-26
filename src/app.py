@@ -50,6 +50,7 @@ from src.windows.Permissions.FlatpakPermissionRequest import FlatpakPermissionRe
 
 from src.Signals import Signals
 from src.api import start_dbus_service, stop_dbus_service
+from src.backend.PlasmaColorScheme import PlasmaColorScheme
 from src.backend.Utils.AtomicSaveUtils import atomic_write
 
 # Import globals
@@ -98,6 +99,9 @@ class App(Adw.Application):
             self.style_manager.set_color_scheme(Adw.ColorScheme.PREFER_DARK)
         else:
             self.style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK) # Not everything looks good in light mode at the moment #TODO
+
+        if not gl.IS_MAC:
+            self.plasma_color_scheme = PlasmaColorScheme(self.style_manager)
 
     def set_keep_running_hold(self, keep_running: bool) -> None:
         # Keeps the Gio.Application hold in sync with the keep-running

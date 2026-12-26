@@ -26,3 +26,16 @@ Terminal=false
 
 # Describes the categories in which this entry should be shown
 Categories=Utility
+
+# Entries in the right-click menu of the launcher and the taskbar
+Actions=settings;store;
+
+[Desktop Action settings]
+Name=Settings
+Icon=preferences-system
+Exec=/app/bin/launch.sh --open settings
+
+[Desktop Action store]
+Name=Store
+Icon=folder-download
+Exec=/app/bin/launch.sh --open store

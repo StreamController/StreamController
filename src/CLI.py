@@ -59,6 +59,7 @@ def build_argparser() -> argparse.ArgumentParser:
     argparser.add_argument("--skip-load-hardware-decks", help="Skips initilization/use of hardware decks", action="store_true")
     argparser.add_argument("--close-running", help="Close running", action="store_true")
     argparser.add_argument("--data", help="Data path", type=str)
+    argparser.add_argument("--open", help="Open the given window", choices=("settings", "store"))
     argparser.add_argument("--json", help="Print machine-readable JSON instead of human-readable text for read/list commands", action="store_true")
     argparser.add_argument("--change-page", action="append", nargs=2, help="Change the page for a device", metavar=("SERIAL_NUMBER", "PAGE_NAME"))
     argparser.add_argument("--list-devices", help="List all connected StreamDeck devices and their properties", action="store_true")

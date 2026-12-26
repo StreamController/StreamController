@@ -154,6 +154,15 @@ deck.background-group.title;Hintergrund;Background;Fonds d'écran;Fondo;Fundo
 deck.background-group.description;Betreffen das ganze Deck, sofern nicht überschrieben;Applies to the whole deck unless overwritten;S'applique à tout le Deck sauf indication contraire;Se aplica a toda la cubierta a menos que se sobrescriba;Aplica-se a todo o deck a menos que seja substituído
 deck.background-group.enable;Hintergrund aktivieren;Enable Background;Activer l'arrière-plan;Habilitar fondo;Habilitar Fundo
 deck.background-group-media-select-label;Auswählen;Selecionar;Sélectionner;Seleccionar;Selecionar
+background-framing.title;Zoom und Position;Zoom and Position;Zoom et position;Zoom y posición;Zoom e posição
+background-framing.snap;An Kanten einrasten;Snap to edges;Aligner sur les bords;Ajustar a los bordes;Ajustar às bordas
+background-framing.show-keys;Tasten anzeigen;Show keys;Afficher les touches;Mostrar teclas;Mostrar teclas
+background-framing.zoom;Zoom;Zoom;Zoom;Zoom;Zoom
+background-framing.fit-width;An Breite anpassen;Fit to width;Ajuster à la largeur;Ajustar al ancho;Ajustar à largura
+background-framing.fit-height;An Höhe anpassen;Fit to height;Ajuster à la hauteur;Ajustar al alto;Ajustar à altura
+background-framing.original-size;Originalgröße;Original size;Taille d'origine;Tamaño original;Tamanho original
+background-framing.cancel;Abbrechen;Cancel;Annuler;Cancelar;Cancelar
+background-framing.apply;Übernehmen;Apply;Appliquer;Aplicar;Aplicar
 background.processing;Verarbeiten...;Processing...;Traitement en cours…;Procesando…;Processando...
 asset-chooser.custom.browse-files;Durchsuchen;Browse Files;Parcourir les fichiers;Examinar archivos;Procurar Arquivos
 asset-chooser.custom.browse-files.dialog.title;Dateien auswählen;Select Files;Sélectionner des fichiers;Seleccionar archivos;Selecionar Arquivos

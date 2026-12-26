@@ -40,6 +40,7 @@ import os
 # Import own modules
 from GtkHelper.GtkHelper import BetterExpander, better_disconnect, let_user_select_folder
 from src.backend.WindowGrabber.Window import Window
+from src.windows.BackgroundFraming.BackgroundFraming import BackgroundFraming
 from src.windows.PageManager.elements.MenuButton import MenuButton
 from src.backend.PageManagement.Page import Page
 
@@ -445,7 +446,7 @@ class BackgroundGroup(PageEditorGroup):
         self.fps_spin.set_title("FPS")
         self.media_settings_box.append(self.fps_spin)
 
-        self.button_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        self.button_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER, margin_top=10, margin_bottom=10)
         self.media_main_box.append(self.button_box)
 
         self.media_selector_button = Gtk.Button(
@@ -454,6 +455,9 @@ class BackgroundGroup(PageEditorGroup):
             halign=Gtk.Align.CENTER,
         )
         self.button_box.append(self.media_selector_button)
+
+        self.framing_button = Gtk.Button(label=gl.lm.get("background-framing.title"), halign=Gtk.Align.CENTER, margin_top=10)
+        self.button_box.append(self.framing_button)
 
         self.button_box.append(self.media_source.folder_label)
 
@@ -466,6 +470,7 @@ class BackgroundGroup(PageEditorGroup):
         self.loop_toggle.connect("notify::active", self.on_loop_changed)
         self.fps_spin.connect("changed", self.on_fps_changed)
         self.media_selector_button.connect("clicked", self.on_media_selector_click)
+        self.framing_button.connect("clicked", self.on_change_framing)
 
     def disconnect_events(self):
         better_disconnect(self.enable_expander, self.on_enable_changed)
@@ -474,6 +479,7 @@ class BackgroundGroup(PageEditorGroup):
         better_disconnect(self.loop_toggle, self.on_loop_changed)
         better_disconnect(self.fps_spin, self.on_fps_changed)
         better_disconnect(self.media_selector_button, self.on_media_selector_click)
+        better_disconnect(self.framing_button, self.on_change_framing)
 
     def load_config_settings(self, page_path: str):
         background_settings = gl.page_manager.get_background_settings(page_path)
@@ -551,7 +557,29 @@ class BackgroundGroup(PageEditorGroup):
 
         gl.app.let_user_select_asset(default_path=background_settings.get("media-path", ""), callback_func=self.update_image)
 
+    def get_deck_controller(self):
+        """A deck to show the framing on, preferably one that shows this page."""
+        controllers = gl.deck_manager.deck_controller
+        for controller in controllers:
+            if controller.active_page is not None and controller.active_page.json_path == self.page_editor.active_page_path:
+                return controller
+        return controllers[0] if len(controllers) > 0 else None
+
+    def on_change_framing(self, *args):
+        background_settings = gl.page_manager.get_background_settings(self.page_editor.active_page_path)
+        window = BackgroundFraming(self.get_root(), background_settings["media-path"], self.get_deck_controller(),
+                                   background_settings.get("framing", {}), self.update_framing)
+        window.present()
+
+    def update_framing(self, framing):
+        gl.page_manager.overwrite_background_settings(
+            path=self.page_editor.active_page_path,
+            framing=framing
+        )
+        self.update_background()
+
     def set_thumbnail(self, file_path):
+        self.framing_button.set_visible(os.path.isfile(file_path or "") and self.get_source() == SOURCE_FILE and self.get_deck_controller() is not None)
         if not file_path:
             self.media_selector_image.set_from_pixbuf(None)
             self.media_selector_image.pixbuf = None
@@ -570,7 +598,8 @@ class BackgroundGroup(PageEditorGroup):
 
         gl.page_manager.overwrite_background_settings(
             path=self.page_editor.active_page_path,
-            media_path=file_path
+            media_path=file_path,
+            framing={}
         )
 
         self.update_background()

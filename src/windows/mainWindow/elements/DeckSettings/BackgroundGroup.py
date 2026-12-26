@@ -33,6 +33,7 @@ import globals as gl
 from GtkHelper.GtkHelper import let_user_select_folder
 from GtkHelper.MediaSourceControls import DEFAULT_INTERVAL, SOURCE_FILE, SOURCE_FOLDER, PlainMediaSourceControls
 from src.backend.DeckManagement.ImageHelpers import image2pixbuf, is_transparent
+from src.windows.BackgroundFraming.BackgroundFraming import BackgroundFraming
 
 class BackgroundGroup(Adw.PreferencesGroup):
     def __init__(self, settings_page):
@@ -92,6 +93,9 @@ class BackgroundMediaRow(Adw.PreferencesRow):
         self.media_selector_button = Gtk.Button(label=gl.lm.get("deck.deck-group.media-select-label"), css_classes=["page-settings-media-selector"])
         self.media_selector.append(self.media_selector_button)
 
+        self.framing_button = Gtk.Button(label=gl.lm.get("background-framing.title"), halign=Gtk.Align.CENTER, margin_top=10)
+        self.media_selector.append(self.framing_button)
+
         self.media_selector.append(self.media_source.folder_label)
 
         self.config_box.append(self.media_source.interval_widget)
@@ -121,6 +125,7 @@ class BackgroundMediaRow(Adw.PreferencesRow):
         self.enable_switch.connect("state-set", self.on_toggle_enable)
         self.media_source.connect_signals(self.on_change_source, self.on_change_interval)
         self.media_selector_button.connect("clicked", self.on_choose_image)
+        self.framing_button.connect("clicked", self.on_change_framing)
         self.loop_switch.connect("state-set", self.on_toggle_loop)
         self.fps_spinner.connect("value-changed", self.on_change_fps)
 
@@ -129,6 +134,7 @@ class BackgroundMediaRow(Adw.PreferencesRow):
         self.enable_switch.disconnect_by_func(self.on_toggle_enable)
         self.media_source.disconnect_signals(self.on_change_source, self.on_change_interval)
         self.media_selector_button.disconnect_by_func(self.on_choose_image)
+        self.framing_button.disconnect_by_func(self.on_change_framing)
         self.loop_switch.disconnect_by_func(self.on_toggle_loop)
         self.fps_spinner.disconnect_by_func(self.on_change_fps)
 
@@ -274,6 +280,21 @@ class BackgroundMediaRow(Adw.PreferencesRow):
         settings = gl.settings_manager.get_deck_settings(self.deck_serial_number)
         settings.setdefault("background", {})
         settings["background"]["media-path"] = file_path
+        settings["background"]["framing"] = {}
+        gl.settings_manager.save_deck_settings(self.deck_serial_number, settings)
+
+        controller = self.settings_page.deck_controller
+        controller.load_background(page=controller.active_page)
+
+    def on_change_framing(self, button):
+        settings = gl.settings_manager.get_deck_settings(self.deck_serial_number)["background"]
+        window = BackgroundFraming(self.get_root(), settings["media-path"], self.settings_page.deck_controller,
+                                   settings.get("framing", {}), self.update_framing)
+        window.present()
+
+    def update_framing(self, framing):
+        settings = gl.settings_manager.get_deck_settings(self.deck_serial_number)
+        settings["background"]["framing"] = framing
         gl.settings_manager.save_deck_settings(self.deck_serial_number, settings)
 
         controller = self.settings_page.deck_controller
@@ -291,7 +312,9 @@ class BackgroundMediaRow(Adw.PreferencesRow):
         controller.load_background(page=controller.active_page)
 
     def set_thumbnail(self, file_path):
-        if file_path in [None, ""] or not os.path.isfile(file_path):
+        has_file = file_path not in [None, ""] and os.path.isfile(file_path)
+        self.framing_button.set_visible(has_file and self.get_source() == SOURCE_FILE)
+        if not has_file:
             self.media_selector_button.set_label(gl.lm.get("deck.deck-group.media-select-label"))
             return
         image = gl.media_manager.get_thumbnail(file_path)

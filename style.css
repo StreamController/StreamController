@@ -93,7 +93,7 @@
   padding-right: 0px;
   padding-top: 0px;
   padding-bottom: 0px;
-  background-color: #363636;
+  background-color: alpha(currentColor, 0.1);
 }
 .key-button-frame-hidden {
   border-radius:15px;
@@ -158,10 +158,10 @@
   border-radius: 20px;
 }
 .asset-preview{
-  background-color: #2f2f2f;
+  background-color: alpha(currentColor, 0.06);
 }
 .asset-preview:selected{
-  background-color: #283C54;
+  background-color: alpha(@accent_bg_color, 0.3);
 }
 .icon-grid > child{
   border-radius: 8px;
@@ -245,14 +245,15 @@
 	color: #EA735D;
 }
 .confirm-button { 
-	background-color: #4990E7;
+	background-color: @accent_bg_color;
+	color: @accent_fg_color;
 }
 .confirm-button-error { 
 	background-color: #EA735D;
 }
 
 .error-label {
-  color: #a5a5a5;
+  color: alpha(currentColor, 0.6);
   font-size: 50px;
 }
 
@@ -290,7 +291,7 @@
 }
 
 .onboarding-welcome-detail-label {
-  color: #a5a5a5;
+  color: alpha(currentColor, 0.6);
   font-size: 20px;
 }
 
@@ -313,7 +314,7 @@
 }
 
 .button-color {
-  background-color: #393939;
+  background-color: alpha(currentColor, 0.1);
 }
 .action-row-button {
   min-height: 75px;
@@ -379,7 +380,7 @@ row.action-row-dragging {
 .permissions-window-command {
   border-top-left-radius: 6px;
   border-bottom-left-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: alpha(currentColor, 0.1);
   padding-left: 10px;
   padding-right: 10px;
 }
@@ -390,7 +391,7 @@ row.action-row-dragging {
 .multi-deck-selector-label {
   border-top-left-radius: 6px;
   border-bottom-left-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: alpha(currentColor, 0.1);
   padding: 10px 10px;
 }
 .plus-screenbar{
@@ -399,13 +400,13 @@ row.action-row-dragging {
   padding-right: 0px;
   padding-top: 0px;
   padding-bottom: 0px;
-  background-color: #363636;
+  background-color: alpha(currentColor, 0.1);
   min-height: 50px;
   min-width: 800px;
 }
 .plus-screenbar-image {
   border-radius: 10px;
-  background-color: #363636;
+  background-color: alpha(currentColor, 0.1);
 }
 .dial {
   min-width:75px;	
@@ -414,7 +415,7 @@ row.action-row-dragging {
   padding-right: 0px;
   padding-top: 0px;
   padding-bottom: 0px;
-  background-color: #363636;
+  background-color: alpha(currentColor, 0.1);
   border-radius: 50px;
 }
 .dial-frame {
@@ -446,7 +447,7 @@ row.action-row-dragging {
 }
 
 .action-row-label-toggle-inactive {
-  background-color: white;
+  background-color: currentColor;
   min-width: 5px;
   min-height: 5px;
   border-radius: 99px;
@@ -471,25 +472,25 @@ row.action-row-dragging {
 
 /*Used as Base for all action chooser items*/
 .action-chooser-item {
-  background-color: #303030;
+  background-color: @sidebar_bg_color;
 }
 .action-chooser-item:hover {
-  background-color: #3F3F3F;
+  background-color: mix(@sidebar_bg_color, @sidebar_fg_color, 0.07);
 }
 
 /*Used for the nested Expander*/
 .action-chooser-group {
-  background-color: #292929;
+  background-color: mix(@sidebar_bg_color, @window_bg_color, 0.5);
   border-bottom: 1px solid black;
 }
 
 /*Used for the items in the nested Expander*/
 .action-chooser-group-item {
-  background-color: #1F1F1F;
+  background-color: @view_bg_color;
   border-radius: 0;
 }
 .action-chooser-group-item:hover {
-  background-color: #252525;
+  background-color: mix(@view_bg_color, @view_fg_color, 0.04);
 }
 
 /*Used for the last nested Expander*/
